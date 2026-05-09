@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Premium Video → Text — Local AI</title>
+  <style>
+    :root {
+      --bg: #05050a;
+      --bg-2: #090914;
+      --card: rgba(15, 15, 28, 0.72);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --text: #f7f7ff;
+      --muted: rgba(247, 247, 255, 0.64);
+      --accent: #9b5cff;
+      --accent-2: #00e5ff;
+      --gold: #ffd36a;
+      --danger: #ff477e;
+      --success: #25f0a5;
+      --shadow: 0 40px 120px rgba(0, 0, 0, 0.55);
+      --glow: 0 0 44px rgba(155, 92, 255, 0.42);
+    }
+
+    body.light {
+      --bg: #f6f7fb;
+      --bg-2: #ffffff;
+      --card: rgba(255, 255, 255, 0.76);
+      --card-border: rgba(10, 10, 25, 0.12);
+      --text: #101020;
+      --muted: rgba(16, 16, 32, 0.62);
+      --accent: #6d35ff;
+      --accent-2: #0077ff;
+      --gold: #b77a00;
+      --danger: #e40056;
+      --success: #008f5f;
+      --shadow: 0 34px 100px rgba(25, 25, 45, 0.16);
+      --glow: 0 0 42px rgba(109, 53, 255, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 16% 12%, rgba(155, 92, 255, 0.35), transparent 28%),
+        radial-gradient(circle at 84% 18%, rgba(0, 229, 255, 0.26), transparent 30%),
+        radial-gradient(circle at 50% 98%, rgba(255, 211, 106, 0.2), transparent 34%),
+        linear-gradient(135deg, var(--bg), var(--bg-2));
+      color: var(--text);
+      overflow-x: hidden;
+      transition: background 0.6s ease, color 0.3s ease;
+    }
+
+    code {
+      color: var(--gold);
+    }
+
+    .noise {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.22;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.42'/%3E%3C/svg%3E");
+      mix-blend-mode: overlay;
+    }
+
+    .orb {
+      position: fixed;
+      width: 420px;
+      height: 420px;
+      border-radius: 999px;
+      filter: blur(26px);
+      opacity: 0.52;
+      z-index: -1;
+      animation: float 12s ease-in-out infinite;
+    }
+
+    .orb.one {
+      left: -140px;
+      top: 16%;
+      background: radial-gradient(circle, rgba(155, 92, 255, 0.46), transparent 66%);
+    }
+
+    .orb.two {
+      right: -130px;
+      bottom: 5%;
+      background: radial-gradient(circle, rgba(0, 229, 255, 0.36), transparent 66%);
+      animation-delay: -4s;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(24px, -34px, 0) scale(1.08); }
+    }
+
+    .spark-rain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      opacity: 0.3;
+    }
+
+    .spark {
+      position: absolute;
+      top: -60px;
+      color: var(--gold);
+      font-size: clamp(16px, 2vw, 34px);
+      text-shadow: 0 0 18px rgba(255, 211, 106, 0.55);
+      animation: rain linear infinite;
+    }
+
+    @keyframes rain {
+      0% { transform: translateY(-80px) rotate(0deg); opacity: 0; }
+      8% { opacity: 1; }
+      100% { transform: translateY(112vh) rotate(420deg); opacity: 0; }
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      width: min(1220px, calc(100% - 32px));
+      margin: 0 auto;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 40px 0;
+    }
+
+    .shell {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .hero,
+    .studio,
+    .result-card,
+    .settings-card {
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(28px) saturate(150%);
+      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      border-radius: 34px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before,
+    .studio::before,
+    .result-card::before,
+    .settings-card::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+      transform: translateX(-120%);
+      animation: shine 6.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes shine {
+      0%, 45% { transform: translateX(-120%); }
+      70%, 100% { transform: translateX(120%); }
+    }
+
+    .hero {
+      min-height: 720px;
+      padding: 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .workbench {
+      display: grid;
+      gap: 18px;
+    }
+
+    .studio,
+    .result-card,
+    .settings-card {
+      padding: 26px;
+    }
+
+    .topbar,
+    .card-header,
+    .toolbar,
+    .status-row,
+    .file-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 50px;
+      height: 50px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.2), transparent),
+        linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: var(--glow);
+      animation: pulseLogo 3s ease-in-out infinite;
+      font-size: 24px;
+    }
+
+    @keyframes pulseLogo {
+      0%, 100% { transform: scale(1); box-shadow: var(--glow); }
+      50% { transform: scale(1.055); box-shadow: 0 0 64px rgba(0, 229, 255, 0.34); }
+    }
+
+    .brand strong {
+      display: block;
+      font-size: 17px;
+      letter-spacing: 0.02em;
+    }
+
+    .brand span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 2px;
+    }
+
+    button,
+    .file-trigger {
+      border: 0;
+      color: var(--text);
+      cursor: pointer;
+      border-radius: 999px;
+      padding: 13px 16px;
+      font-weight: 850;
+      letter-spacing: 0.01em;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--card-border);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, background 0.22s ease, opacity 0.22s ease;
+      user-select: none;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+    }
+
+    button:hover,
+    .file-trigger:hover {
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.18);
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .headline {
+      padding: 72px 0 34px;
+    }
+
+    .pill {
+      width: fit-content;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 211, 106, 0.34);
+      color: var(--gold);
+      background: rgba(255, 211, 106, 0.08);
+      box-shadow: 0 0 28px rgba(255, 211, 106, 0.12);
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      animation: popIn 0.8s ease both;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    h1 {
+      margin-top: 24px;
+      font-size: clamp(44px, 6vw, 78px);
+      line-height: 0.93;
+      letter-spacing: -0.07em;
+      max-width: 760px;
+    }
+
+    .gradient-text {
+      background: linear-gradient(90deg, var(--text), var(--accent-2), var(--gold), var(--accent));
+      background-size: 240% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: gradientMove 4s ease-in-out infinite;
+    }
+
+    @keyframes gradientMove {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.7;
+      max-width: 610px;
+      margin-top: 22px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 34px;
+    }
+
+    .stat {
+      padding: 18px;
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.07);
+      transform: translateY(0);
+      animation: cardFloat 5s ease-in-out infinite;
+    }
+
+    .stat:nth-child(2) { animation-delay: -1s; }
+    .stat:nth-child(3) { animation-delay: -2s; }
+
+    @keyframes cardFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .stat b {
+      display: block;
+      font-size: 22px;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .premium-line {
+      height: 1px;
+      margin: 26px 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.34), transparent);
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .mini {
+      min-height: 120px;
+      border-radius: 26px;
+      border: 1px solid var(--card-border);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03));
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .mini::after {
+      content: "";
+      width: 110px;
+      height: 110px;
+      position: absolute;
+      right: -30px;
+      bottom: -40px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(155, 92, 255, 0.25), transparent 65%);
+    }
+
+    .mini small {
+      color: var(--muted);
+    }
+
+    .mini strong {
+      font-size: 28px;
+      letter-spacing: -0.04em;
+    }
+
+    .card-title h2 {
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .card-title p {
+      color: var(--muted);
+      margin-top: 5px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: rgba(37, 240, 165, 0.1);
+      color: var(--success);
+      border: 1px solid rgba(37, 240, 165, 0.25);
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .status.warn {
+      color: var(--gold);
+      background: rgba(255, 211, 106, 0.1);
+      border-color: rgba(255, 211, 106, 0.28);
+    }
+
+    .status.error {
+      color: var(--danger);
+      background: rgba(255, 71, 126, 0.1);
+      border-color: rgba(255, 71, 126, 0.28);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 18px currentColor;
+      animation: blink 1.2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.22); }
+    }
+
+    .dropzone {
+      position: relative;
+      margin-top: 22px;
+      border-radius: 34px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.22);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 211, 106, 0.12), transparent 30%),
+        radial-gradient(circle at 80% 80%, rgba(0, 229, 255, 0.12), transparent 32%),
+        rgba(255, 255, 255, 0.075);
+      padding: 24px;
+      min-height: 260px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+      transition: border 0.2s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    .dropzone::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(circle at center, black, transparent 72%);
+      pointer-events: none;
+    }
+
+    .dropzone.dragover {
+      transform: scale(1.01);
+      border-color: rgba(0, 229, 255, 0.72);
+      background: rgba(0, 229, 255, 0.08);
+    }
+
+    .drop-content {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+    }
+
+    .upload-icon {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 18px;
+      border-radius: 28px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: var(--glow);
+      font-size: 34px;
+      animation: codeBreath 2.8s ease-in-out infinite;
+    }
+
+    @keyframes codeBreath {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.025); filter: brightness(1.15); }
+    }
+
+    .dropzone h3 {
+      font-size: clamp(24px, 4vw, 36px);
+      letter-spacing: -0.05em;
+      margin-bottom: 10px;
+    }
+
+    .dropzone p {
+      color: var(--muted);
+      line-height: 1.55;
+      max-width: 540px;
+      margin: 0 auto 18px;
+    }
+
+    input[type="file"] {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .file-trigger,
+    .primary-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      border: 0;
+      box-shadow: 0 16px 40px rgba(155, 92, 255, 0.28);
+    }
+
+    .danger-btn {
+      background: rgba(255, 71, 126, 0.1);
+      color: var(--danger);
+      border-color: rgba(255, 71, 126, 0.28);
+    }
+
+    .preview {
+      display: none;
+      margin-top: 18px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .preview.show {
+      display: block;
+    }
+
+    video,
+    audio {
+      width: 100%;
+      display: block;
+      max-height: 310px;
+      background: #05050a;
+    }
+
+    .file-meta {
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--card-border);
+      outline: none;
+      border-radius: 20px;
+      padding: 15px 16px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 15px;
+      transition: border 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 260px;
+      resize: vertical;
+      line-height: 1.65;
+      border-radius: 26px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: rgba(0, 229, 255, 0.52);
+      box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.09);
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    select option {
+      background: #111122;
+      color: #fff;
+    }
+
+    .progress-wrap {
+      margin-top: 18px;
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .progress {
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.11);
+      border: 1px solid var(--card-border);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--gold));
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.36);
+      transition: width 0.25s ease;
+    }
+
+    .toolbar {
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .result-stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .chip {
+      border-radius: 999px;
+      padding: 8px 11px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .notice {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+      padding: 14px 16px;
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .notice strong {
+      color: var(--text);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      z-index: 20;
+      transform: translate(-50%, 120px);
+      opacity: 0;
+      color: white;
+      background: linear-gradient(135deg, rgba(20,20,32,0.96), rgba(65,35,120,0.96));
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 999px;
+      padding: 13px 18px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.38);
+      transition: 0.35s ease;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    .shake {
+      animation: shake 0.45s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @media (max-width: 1050px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .page {
+        width: min(100% - 18px, 1220px);
+        padding: 9px 0;
+      }
+
+      .hero,
+      .studio,
+      .result-card,
+      .settings-card {
+        border-radius: 26px;
+        padding: 20px;
+      }
+
+      .topbar,
+      .card-header,
+      .toolbar,
+      .status-row {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .controls,
+      .stats,
+      .mini-grid {
+        grid-template-columns: 1fr;
+      }
+
+      button,
+      .file-trigger {
+        width: 100%;
+      }
+
+      h1 {
+        font-size: 44px;
+      }
+
+      .headline {
+        padding: 52px 0 26px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="noise"></div>
+  <div class="orb one"></div>
+  <div class="orb two"></div>
+  <div class="spark-rain" id="sparkRain"></div>
+
+  <main class="page">
+    <section class="shell">
+      <article class="hero">
+        <div>
+          <div class="topbar">
+            <div class="brand">
+              <div class="logo">▶</div>
+              <div>
+                <strong>Premium Video → Text</strong>
+                <span>local browser AI</span>
+              </div>
+            </div>
+            <button class="theme-btn" id="themeBtn" type="button">☀️ Светлая</button>
+          </div>
+
+          <div class="headline">
+            <div class="pill">💎 No API Key Mode</div>
+            <h1>Видео в текст <span class="gradient-text">прямо в браузере</span>.</h1>
+            <p class="subtitle">
+              Без OpenAI API key и без сервера: сайт запускает Whisper-модель локально в браузере через Transformers.js. При первом запуске модель скачивается и потом хранится в кэше браузера.
+            </p>
+
+            <div class="stats">
+              <div class="stat">
+                <b>0 key</b>
+                <span>API key не нужен</span>
+              </div>
+              <div class="stat">
+                <b>AI</b>
+                <span>Whisper в браузере</span>
+              </div>
+              <div class="stat">
+                <b>TXT</b>
+                <span>Копирование и экспорт</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="premium-line"></div>
+          <div class="mini-grid">
+            <div class="mini">
+              <small>Privacy Mode</small>
+              <strong>Local Run</strong>
+            </div>
+            <div class="mini">
+              <small>Best Input</small>
+              <strong>MP3 / WAV</strong>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <section class="workbench">
+        <article class="studio" id="studio">
+          <div class="card-header">
+            <div class="card-title">
+              <h2>Загрузка видео</h2>
+              <p>Перетащи файл или выбери его вручную. Лучше всего работают WAV, MP3, M4A и MP4 с чистым голосом.</p>
+            </div>
+            <div class="status" id="statusPill"><span class="dot"></span><span id="statusText">READY</span></div>
+          </div>
+
+          <div class="dropzone" id="dropzone">
+            <div class="drop-content">
+              <div class="upload-icon">🎬</div>
+              <h3>Дай мне видео</h3>
+              <p>Модель распознавания речи запустится в твоём браузере. Первый запуск может быть долгим, потому что нужно скачать AI-модель.</p>
+              <label class="file-trigger" for="fileInput">Выбрать видео / аудио</label>
+              <input id="fileInput" type="file" accept="video/*,audio/*,.mp4,.webm,.mov,.m4a,.mp3,.wav,.ogg" />
+            </div>
+          </div>
+
+          <div class="preview" id="previewBox">
+            <video id="videoPreview" controls></video>
+            <audio id="audioPreview" controls style="display:none"></audio>
+            <div class="file-meta">
+              <span id="fileName">Файл не выбран</span>
+              <span id="fileSize">—</span>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div class="field">
+              <label for="languageInput">Язык</label>
+              <select id="languageInput">
+                <option value="">Автоопределение</option>
+                <option value="russian" selected>Русский</option>
+                <option value="english">English</option>
+                <option value="spanish">Español</option>
+                <option value="german">Deutsch</option>
+                <option value="french">Français</option>
+                <option value="turkish">Türkçe</option>
+                <option value="ukrainian">Українська</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="modelInput">Локальная модель</label>
+              <select id="modelInput">
+                <option value="Xenova/whisper-tiny" selected>whisper-tiny — быстрее</option>
+                <option value="Xenova/whisper-base">whisper-base — точнее</option>
+                <option value="Xenova/whisper-small">whisper-small — ещё точнее, тяжелее</option>
+                <option value="Xenova/whisper-tiny.en">whisper-tiny.en — только English</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div class="field">
+              <label for="deviceInput">Ускорение</label>
+              <select id="deviceInput">
+                <option value="auto" selected>Авто</option>
+                <option value="wasm">WASM / CPU</option>
+                <option value="webgpu">WebGPU</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="timestampsInput">Таймкоды</label>
+              <select id="timestampsInput">
+                <option value="false" selected>Без таймкодов</option>
+                <option value="true">С таймкодами</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <button class="primary-btn" id="transcribeBtn" type="button">🚀 Превратить в текст</button>
+            <button class="danger-btn" id="clearBtn" type="button">Очистить</button>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-info">
+              <span id="progressLabel">Ожидаю файл</span>
+              <strong id="progressPercent">0%</strong>
+            </div>
+            <div class="progress">
+              <div class="progress-bar" id="progressBar"></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="result-card">
+          <div class="card-header">
+            <div class="card-title">
+              <h2>Результат</h2>
+              <p>Текст можно редактировать, копировать и скачать как TXT.</p>
+            </div>
+            <div class="status warn"><span class="dot"></span> TEXT</div>
+          </div>
+
+          <textarea id="resultText" placeholder="После обработки здесь появится расшифровка видео..."></textarea>
+
+          <div class="result-stats">
+            <span class="chip" id="charCount">0 символов</span>
+            <span class="chip" id="wordCount">0 слов</span>
+            <span class="chip" id="savedState">Не сохранено</span>
+          </div>
+
+          <div class="toolbar">
+            <button id="copyBtn" type="button">📋 Скопировать</button>
+            <button id="downloadBtn" type="button">⬇️ Скачать TXT</button>
+            <button id="saveBtn" type="button">💾 Сохранить локально</button>
+          </div>
+        </article>
+
+        <article class="settings-card">
+          <p class="notice">
+            <strong>Важно:</strong> API key не нужен. Но интернет нужен при первом запуске, чтобы скачать библиотеку и модель с CDN/Hugging Face. Если браузер блокирует запуск из файла, открой через локальный сервер: <code>python -m http.server 8000</code>, затем перейди на <code>http://localhost:8000</code>.
+            Если MP4/MOV не распознаётся, конвертируй звук из видео в MP3/WAV и загрузи аудиофайл.
+          </p>
+        </article>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Готово</div>
+
+  <script type="module">
+    import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.2.0";
+
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const previewBox = document.getElementById("previewBox");
+    const videoPreview = document.getElementById("videoPreview");
+    const audioPreview = document.getElementById("audioPreview");
+    const fileName = document.getElementById("fileName");
+    const fileSize = document.getElementById("fileSize");
+    const languageInput = document.getElementById("languageInput");
+    const modelInput = document.getElementById("modelInput");
+    const deviceInput = document.getElementById("deviceInput");
+    const timestampsInput = document.getElementById("timestampsInput");
+    const transcribeBtn = document.getElementById("transcribeBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const resultText = document.getElementById("resultText");
+    const copyBtn = document.getElementById("copyBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const saveBtn = document.getElementById("saveBtn");
+    const charCount = document.getElementById("charCount");
+    const wordCount = document.getElementById("wordCount");
+    const savedState = document.getElementById("savedState");
+    const progressBar = document.getElementById("progressBar");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressPercent = document.getElementById("progressPercent");
+    const statusPill = document.getElementById("statusPill");
+    const statusText = document.getElementById("statusText");
+    const themeBtn = document.getElementById("themeBtn");
+    const toast = document.getElementById("toast");
+    const sparkRain = document.getElementById("sparkRain");
+    const studio = document.getElementById("studio");
+
+    const storageKeys = {
+      theme: "premium_video_text_local_theme",
+      result: "premium_video_text_local_result",
+      language: "premium_video_text_local_language",
+      model: "premium_video_text_local_model",
+      device: "premium_video_text_local_device",
+      timestamps: "premium_video_text_local_timestamps"
+    };
+
+    let selectedFile = null;
+    let objectUrl = null;
+    let transcriber = null;
+    let transcriberKey = "";
+    let fakeProgressTimer = null;
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function setTheme(theme) {
+      const isLight = theme === "light";
+      document.body.classList.toggle("light", isLight);
+      themeBtn.textContent = isLight ? "🌙 Чёрная" : "☀️ Светлая";
+      localStorage.setItem(storageKeys.theme, theme);
+    }
+
+    function createSparkRain() {
+      const symbols = ["✦", "◆", "字幕", "AI", "TXT", "▶", "✧"];
+      for (let i = 0; i < 34; i++) {
+        const spark = document.createElement("span");
+        spark.className = "spark";
+        spark.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+        spark.style.left = Math.random() * 100 + "%";
+        spark.style.animationDuration = 7 + Math.random() * 11 + "s";
+        spark.style.animationDelay = -Math.random() * 12 + "s";
+        spark.style.opacity = 0.18 + Math.random() * 0.66;
+        sparkRain.appendChild(spark);
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes && bytes !== 0) return "—";
+      const units = ["Б", "КБ", "МБ", "ГБ"];
+      let size = bytes;
+      let unit = 0;
+      while (size >= 1024 && unit < units.length - 1) {
+        size /= 1024;
+        unit++;
+      }
+      return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+    }
+
+    function updateStatus(text, type = "ready") {
+      statusText.textContent = text;
+      statusPill.classList.toggle("warn", type === "warn");
+      statusPill.classList.toggle("error", type === "error");
+    }
+
+    function setProgress(percent, label) {
+      const safe = Math.max(0, Math.min(100, Math.round(percent)));
+      progressBar.style.width = safe + "%";
+      progressPercent.textContent = safe + "%";
+      if (label) progressLabel.textContent = label;
+    }
+
+    function startFakeProgress(label = "Готовлю модель...") {
+      clearInterval(fakeProgressTimer);
+      let current = 4;
+      setProgress(current, label);
+      fakeProgressTimer = setInterval(() => {
+        current += Math.random() * 4;
+        if (current >= 93) current = 93;
+        setProgress(current, current < 45 ? "Загружаю / прогреваю модель..." : "Распознаю речь локально...");
+      }, 700);
+    }
+
+    function stopFakeProgress(done = false) {
+      clearInterval(fakeProgressTimer);
+      fakeProgressTimer = null;
+      setProgress(done ? 100 : 0, done ? "Готово" : "Ожидаю файл");
+    }
+
+    function updateTextStats() {
+      const text = resultText.value.trim();
+      charCount.textContent = `${resultText.value.length} символов`;
+      wordCount.textContent = `${text ? text.split(/\s+/).length : 0} слов`;
+      savedState.textContent = localStorage.getItem(storageKeys.result) === resultText.value ? "Сохранено" : "Не сохранено";
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      selectedFile = file;
+
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(file);
+
+      const isAudio = file.type.startsWith("audio/");
+      videoPreview.style.display = isAudio ? "none" : "block";
+      audioPreview.style.display = isAudio ? "block" : "none";
+      videoPreview.removeAttribute("src");
+      audioPreview.removeAttribute("src");
+
+      if (isAudio) {
+        audioPreview.src = objectUrl;
+      } else {
+        videoPreview.src = objectUrl;
+      }
+
+      previewBox.classList.add("show");
+      fileName.textContent = file.name;
+      fileSize.textContent = formatBytes(file.size);
+      setProgress(0, "Файл выбран");
+      updateStatus("FILE READY");
+      showToast("Файл загружен 🎬");
+    }
+
+    function resolveDevice() {
+      const value = deviceInput.value;
+      if (value === "auto") {
+        return navigator.gpu ? "webgpu" : "wasm";
+      }
+      return value;
+    }
+
+    async function getTranscriber() {
+      const model = modelInput.value;
+      const device = resolveDevice();
+      const key = `${model}::${device}`;
+
+      if (transcriber && transcriberKey === key) {
+        return transcriber;
+      }
+
+      transcriber = null;
+      transcriberKey = "";
+
+      const options = {
+        progress_callback: (data) => {
+          if (!data) return;
+          if (typeof data.progress === "number") {
+            setProgress(data.progress, data.file ? `Скачиваю модель: ${data.file}` : "Скачиваю модель...");
+          } else if (data.status) {
+            progressLabel.textContent = `Модель: ${data.status}`;
+          }
+        }
+      };
+
+      if (device) {
+        options.device = device;
+      }
+
+      try {
+        transcriber = await pipeline("automatic-speech-recognition", model, options);
+      } catch (error) {
+        if (device === "webgpu") {
+          showToast("WebGPU не запустился, пробую WASM/CPU");
+          transcriber = await pipeline("automatic-speech-recognition", model, {
+            progress_callback: options.progress_callback,
+            device: "wasm"
+          });
+        } else {
+          throw error;
+        }
+      }
+
+      transcriberKey = key;
+      return transcriber;
+    }
+
+    function formatChunks(output) {
+      if (!output?.chunks?.length) return output?.text || "";
+      return output.chunks.map((chunk) => {
+        const stamp = Array.isArray(chunk.timestamp)
+          ? chunk.timestamp.map((time) => time == null ? "?" : String(Math.round(time))).join("–")
+          : "?";
+        return `[${stamp}s] ${chunk.text.trim()}`;
+      }).join("\n");
+    }
+
+    async function transcribe() {
+      if (!selectedFile || !objectUrl) {
+        studio.classList.remove("shake");
+        void studio.offsetWidth;
+        studio.classList.add("shake");
+        showToast("Сначала выбери видео или аудио");
+        return;
+      }
+
+      transcribeBtn.disabled = true;
+      clearBtn.disabled = true;
+      modelInput.disabled = true;
+      deviceInput.disabled = true;
+      updateStatus("WORKING", "warn");
+      resultText.value = "";
+      updateTextStats();
+      startFakeProgress("Запускаю локальный AI...");
+
+      try {
+        localStorage.setItem(storageKeys.language, languageInput.value);
+        localStorage.setItem(storageKeys.model, modelInput.value);
+        localStorage.setItem(storageKeys.device, deviceInput.value);
+        localStorage.setItem(storageKeys.timestamps, timestampsInput.value);
+
+        const localTranscriber = await getTranscriber();
+        setProgress(72, "Распознаю речь локально...");
+
+        const generationOptions = {
+          task: "transcribe",
+          chunk_length_s: 30,
+          stride_length_s: 5,
+          return_timestamps: timestampsInput.value === "true"
+        };
+
+        const isEnglishOnly = modelInput.value.endsWith(".en");
+        if (languageInput.value && !isEnglishOnly) {
+          generationOptions.language = languageInput.value;
+        }
+
+        const output = await localTranscriber(objectUrl, generationOptions);
+        resultText.value = formatChunks(output).trim();
+        updateTextStats();
+        stopFakeProgress(true);
+        updateStatus("DONE");
+        showToast("Текст готов ✨");
+      } catch (error) {
+        console.error(error);
+        stopFakeProgress(false);
+        updateStatus("ERROR", "error");
+        showToast("Не получилось распознать файл");
+
+        const message = error?.message || String(error);
+        resultText.value =
+          "Ошибка транскрипции.\n\n" +
+          "Что попробовать:\n" +
+          "1. Открой страницу через локальный сервер: python -m http.server 8000\n" +
+          "2. Попробуй аудио MP3/WAV/M4A вместо видео.\n" +
+          "3. Выбери модель whisper-tiny и WASM/CPU.\n" +
+          "4. Убедись, что интернет доступен для первой загрузки модели.\n\n" +
+          "Техническая ошибка:\n" +
+          message;
+        updateTextStats();
+      } finally {
+        transcribeBtn.disabled = false;
+        clearBtn.disabled = false;
+        modelInput.disabled = false;
+        deviceInput.disabled = false;
+      }
+    }
+
+    async function copyResult() {
+      const text = resultText.value.trim();
+      if (!text) {
+        showToast("Нет текста для копирования");
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Текст скопирован 🚀");
+      } catch {
+        resultText.select();
+        document.execCommand("copy");
+        showToast("Текст скопирован 🚀");
+      }
+    }
+
+    function downloadResult() {
+      const text = resultText.value.trim();
+      if (!text) {
+        showToast("Нет текста для скачивания");
+        return;
+      }
+
+      const baseName = selectedFile?.name ? selectedFile.name.replace(/\.[^.]+$/, "") : "transcript";
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${baseName}-transcript.txt`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast("TXT скачан");
+    }
+
+    function saveResult() {
+      localStorage.setItem(storageKeys.result, resultText.value);
+      updateTextStats();
+      showToast("Текст сохранён локально 💾");
+    }
+
+    function clearAll() {
+      selectedFile = null;
+      fileInput.value = "";
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+      previewBox.classList.remove("show");
+      videoPreview.removeAttribute("src");
+      audioPreview.removeAttribute("src");
+      fileName.textContent = "Файл не выбран";
+      fileSize.textContent = "—";
+      resultText.value = "";
+      localStorage.removeItem(storageKeys.result);
+      stopFakeProgress(false);
+      updateTextStats();
+      updateStatus("READY");
+      showToast("Очищено");
+    }
+
+    function loadSettings() {
+      setTheme(localStorage.getItem(storageKeys.theme) || "dark");
+      resultText.value = localStorage.getItem(storageKeys.result) || "";
+      languageInput.value = localStorage.getItem(storageKeys.language) || "russian";
+      modelInput.value = localStorage.getItem(storageKeys.model) || "Xenova/whisper-tiny";
+      deviceInput.value = localStorage.getItem(storageKeys.device) || "auto";
+      timestampsInput.value = localStorage.getItem(storageKeys.timestamps) || "false";
+      updateTextStats();
+    }
+
+    ["dragenter", "dragover"].forEach(eventName => {
+      dropzone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach(eventName => {
+      dropzone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", event => {
+      const file = event.dataTransfer.files?.[0];
+      handleFile(file);
+    });
+
+    fileInput.addEventListener("change", event => handleFile(event.target.files?.[0]));
+    transcribeBtn.addEventListener("click", transcribe);
+    clearBtn.addEventListener("click", clearAll);
+    copyBtn.addEventListener("click", copyResult);
+    downloadBtn.addEventListener("click", downloadResult);
+    saveBtn.addEventListener("click", saveResult);
+    resultText.addEventListener("input", updateTextStats);
+    themeBtn.addEventListener("click", () => {
+      const nextTheme = document.body.classList.contains("light") ? "dark" : "light";
+      setTheme(nextTheme);
+    });
+
+    createSparkRain();
+    loadSettings();
+  </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"7939e04a4baf43c8b86a560f74aac60e","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"39e87a2afe7c46788f2fe28e3346cf27","r":1,"server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
